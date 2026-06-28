@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Proyecto TITAN</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD: always visible during gameplay -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top-left">
+      <div id="fps-counter" class="hud-chip mono">FPS: 0</div>
+      <div id="coords-display" class="hud-chip mono">X: 0 Y: 0</div>
+    </div>
+
+    <div class="hud-top-right">
+      <canvas id="minimap" width="160" height="160" class="minimap"></canvas>
+    </div>
+
+    <div class="hud-bottom-center">
+      <div id="quickbar" class="quickbar"></div>
+    </div>
+
+    <div class="hud-bottom-right">
+      <div id="build-menu" class="build-menu"></div>
+    </div>
+
+    <button id="btn-pause" class="icon-button hud-pause" title="Pausa (Esc)">II</button>
+  </div>
+
+  <!-- Player inventory panel -->
+  <div id="inventory-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="eyebrow">INVENTARIO</span>
+      <button class="icon-button close-btn" data-close="inventory-panel">×</button>
+    </div>
+    <div id="inventory-grid" class="slot-grid"></div>
+  </div>
+
+  <!-- Chest panel (reuses the same slot-grid component) -->
+  <div id="chest-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="eyebrow">COFRE</span>
+      <button class="icon-button close-btn" data-close="chest-panel">×</button>
+    </div>
+    <div id="chest-grid" class="slot-grid"></div>
+    <div class="panel-divider"></div>
+    <div class="eyebrow small">TU INVENTARIO</div>
+    <div id="chest-player-grid" class="slot-grid"></div>
+  </div>
+
+  <!-- Main menu -->
+  <div id="main-menu" class="overlay">
+    <div class="menu-card">
+      <h1 class="game-title">PROYECTO <span>TITAN</span></h1>
+      <p class="game-subtitle mono">v0.0.1 — Primera versión</p>
+      <div class="menu-actions">
+        <button id="btn-new-game" class="menu-button primary">Nueva partida</button>
+        <button id="btn-continue" class="menu-button hidden">Continuar</button>
+        <button id="btn-options" class="menu-button">Opciones</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Options menu -->
+  <div id="options-menu" class="overlay hidden">
+    <div class="menu-card">
+      <div class="panel-header">
+        <span class="eyebrow">OPCIONES</span>
+        <button class="icon-button close-btn" data-close="options-menu">×</button>
+      </div>
+      <div class="options-row">
+        <label for="opt-volume">Volumen general</label>
+        <input type="range" id="opt-volume" min="0" max="100" value="60" />
+      </div>
+      <div class="options-row">
+        <label for="opt-fps">Mostrar FPS</label>
+        <input type="checkbox" id="opt-fps" checked />
+      </div>
+      <button id="btn-reset-save" class="menu-button danger">Borrar partida guardada</button>
+    </div>
+  </div>
+
+  <!-- Pause overlay -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="menu-card">
+      <span class="eyebrow">PAUSA</span>
+      <div class="menu-actions">
+        <button id="btn-resume" class="menu-button primary">Reanudar</button>
+        <button id="btn-pause-options" class="menu-button">Opciones</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
