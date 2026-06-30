@@ -18,7 +18,12 @@
     <div class="hud-top-left">
       <div id="fps-counter" class="hud-chip mono">FPS: 0</div>
       <div id="coords-display" class="hud-chip mono">X: 0 Y: 0</div>
+      <div id="zoom-display" class="hud-chip mono">Zoom: 100%</div>
+      <div id="daynight-display" class="hud-chip mono">☀️ Día</div>
+      <div id="save-indicator" class="hud-chip mono save-indicator">💾 Guardado</div>
     </div>
+
+    <div id="resource-bar" class="resource-bar"></div>
 
     <div class="hud-top-right">
       <canvas id="minimap" width="160" height="160" class="minimap"></canvas>
@@ -34,6 +39,9 @@
 
     <button id="btn-pause" class="icon-button hud-pause" title="Pausa (Esc)">II</button>
   </div>
+
+  <div id="hover-tooltip" class="tooltip hidden"></div>
+
 
   <!-- Player inventory panel -->
   <div id="inventory-panel" class="panel hidden">
@@ -60,7 +68,7 @@
   <div id="main-menu" class="overlay">
     <div class="menu-card">
       <h1 class="game-title">PROYECTO <span>TITAN</span></h1>
-      <p class="game-subtitle mono">v0.0.1 — Primera versión</p>
+      <p class="game-subtitle mono">v0.0.2 — Identidad visual e inmersión</p>
       <div class="menu-actions">
         <button id="btn-new-game" class="menu-button primary">Nueva partida</button>
         <button id="btn-continue" class="menu-button hidden">Continuar</button>
@@ -83,6 +91,10 @@
       <div class="options-row">
         <label for="opt-fps">Mostrar FPS</label>
         <input type="checkbox" id="opt-fps" checked />
+      </div>
+      <div class="options-row">
+        <label for="opt-sound">Sonido activado</label>
+        <input type="checkbox" id="opt-sound" checked />
       </div>
       <button id="btn-reset-save" class="menu-button danger">Borrar partida guardada</button>
     </div>

@@ -1,9 +1,10 @@
 /**
  * OptionsMenu
- * Simple settings panel: master volume (wired to AudioManager, currently a
- * stub - see audio/AudioManager.js), FPS counter toggle, and a destructive
- * "erase save" action with no confirmation dialog needed since it is a
- * single deliberate click behind a menu, not a hot-path action.
+ * Simple settings panel: master volume, a sound on/off toggle, FPS counter
+ * toggle, and a destructive "erase save" action with no confirmation
+ * dialog needed since it is a single deliberate click behind a menu, not a
+ * hot-path action. Sound effects themselves are synthesized procedurally -
+ * see audio/AudioManager.js - so there is nothing to download here.
  */
 export class OptionsMenu {
   constructor({ audioManager, hud, onResetSave, settings }) {
@@ -23,6 +24,13 @@ export class OptionsMenu {
     fpsInput.addEventListener('change', (e) => {
       settings.showFps = e.target.checked;
       hud.setShowFps(e.target.checked);
+    });
+
+    const soundInput = document.getElementById('opt-sound');
+    soundInput.checked = settings.soundEnabled !== false;
+    soundInput.addEventListener('change', (e) => {
+      settings.soundEnabled = e.target.checked;
+      audioManager.setMuted(!e.target.checked);
     });
 
     document.getElementById('btn-reset-save').addEventListener('click', onResetSave);

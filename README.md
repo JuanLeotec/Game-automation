@@ -1,33 +1,44 @@
 # 🏭 Proyecto TITAN
 
-> Videojuego de automatización industrial para navegador. Construido con HTML5, CSS3 y JavaScript ES6 puro — sin frameworks, sin dependencias innecesarias.
+> Videojuego de automatización industrial para navegador. Construido con HTML5, CSS3 y JavaScript ES6 puro — sin frameworks, sin dependencias innecesarias, sin un solo archivo de imagen o audio externo.
 
-**Versión actual: v0.0.1 — Primera versión (base jugable)**
+**Versión actual: v0.0.2 — Identidad visual e inmersión**
 
 ---
 
 ## 📖 Descripción
 
-Proyecto TITAN es un juego de automatización por tiles, en la línea de *Factorio* o *Mindustry*, pensado para ejecutarse directamente en el navegador y publicarse en GitHub Pages. Esta primera versión sienta una **arquitectura modular y escalable**, diseñada para soportar años de desarrollo incremental sin necesidad de reescribir el motor.
+Proyecto TITAN es un juego de automatización por tiles, en la línea de *Factorio*, *Satisfactory* y *Mindustry*, pensado para ejecutarse directamente en el navegador y publicarse en GitHub Pages. La v0.0.1 sentó una arquitectura modular y escalable; la v0.0.2 construye sobre esa misma base para que el juego deje de sentirse como un prototipo técnico y empiece a sentirse como un videojuego de automatización industrial con identidad propia.
 
-El jugador explora un mundo generado proceduralmente, coloca mineros sobre yacimientos, transporta los recursos con cintas transportadoras y los almacena en cofres — todo guardado automáticamente para continuar exactamente donde lo dejó.
+Todo el arte (personaje, máquinas, recursos, vegetación) es **pixel-art generado por código**: se dibuja una vez en un canvas diminuto y se escala sin suavizado, lo que da el aspecto "blocky" característico sin necesitar un solo archivo `.png`. El audio sigue la misma filosofía: cada efecto se sintetiza en tiempo real con la Web Audio API.
 
 ## ✨ Características
 
-- **Motor propio en Canvas 2D**: game loop con paso de simulación fijo (independiente del refresco del monitor), delta time, control de rendimiento y sistema de pausa.
-- **Cámara profesional**: zoom con la rueda del mouse, arrastre con el botón central, seguimiento suave del jugador y límites de mapa.
-- **Mundo procedural**: generado a partir de una semilla (seed) mediante ruido determinista — biomas de hierba, arena, agua y piedra, con yacimientos de hierro, cobre y carbón.
-- **Renderizado optimizado**: solo se dibuja lo visible en pantalla (culling por cámara), preparado para miles de objetos simultáneos.
-- **Jugador**: movimiento con WASD, rotación hacia el mouse, animación básica de caminado e interacción con construcciones.
-- **Inventario modular**: slots con stack de objetos, arrastrar y soltar, y barra rápida.
-- **Sistema de construcción**: vista previa antes de construir, rotación con `R`, eliminación con clic derecho.
-- **Máquinas**:
-  - ⛏ **Minero** — extrae recursos automáticamente y los envía a la salida.
-  - ➤ **Cinta transportadora** — mueve los objetos visualmente, preparada para futuras bifurcaciones.
-  - ▭ **Cofre** — almacena objetos con su propia interfaz.
-- **Interfaz moderna**: contador de FPS, minimapa, inventario, barra rápida, menú principal y opciones.
-- **Guardado automático**: usando `localStorage`. El mapa **no se guarda tile por tile** — se regenera desde su semilla, así que el archivo de guardado permanece pequeño incluso con mapas enormes. Preparado para migrar a guardado en línea en el futuro.
-- **Arquitectura 100% modular**: cada sistema (mundo, máquinas, inventario, render, UI, guardado...) vive en su propia carpeta bajo `src/`, sin dependencias cruzadas innecesarias.
+### Nuevo en v0.0.2
+- **Identidad visual propia**: paleta de colores, personaje y máquinas rediseñados desde cero en pixel-art generado por código (sin sprites externos).
+- **Personaje industrial**: casco, traje, mochila y herramienta visibles; animación de caminado en 4 direcciones, animación de construir/interactuar, sombra dinámica y rotación hacia el cursor.
+- **Biomas diferenciados**: pradera, bosque, desierto, montaña y pantano, cada uno con su propia paleta y vegetación (árboles, arbustos, flores, cactus, juncos, rocas).
+- **Yacimientos naturales**: hierro, cobre, carbón y piedra ahora se generan como vetas de varios tiles con sprites propios, no como puntos aislados.
+- **Ruinas industriales** dispersas por el mundo como puntos de interés decorativos.
+- **Horno industrial**: funde hierro y cobre en lingotes, con barra de progreso, humo y chispas animadas.
+- **Máquinas rediseñadas**: minero con animación de perforación y partículas de polvo, cintas con rodillos y flechas direccionales, cofres con aspecto de baúl industrial — todas con sombra y luces de estado (verde = trabajando, ámbar = bloqueada, gris = inactiva).
+- **Menú de construcción por categorías**: Producción, Logística, Almacenamiento, Energía y Decoración (las dos últimas ya preparadas para futuras versiones).
+- **Tooltips de edificios**: pasar el cursor sobre cualquier máquina muestra su estado, producción, inventario o consumo en tiempo real.
+- **Ciclo día/noche**: oscurecimiento ambiental progresivo, con las máquinas activas (horno) emitiendo su propio resplandor cálido.
+- **HUD modernizado**: indicador de zoom, reloj de día/noche, indicador de guardado, y una barra de recursos que resume lo que el jugador lleva encima.
+- **Minimapa mejorado**: ahora refleja los biomas reales del mundo y marca yacimientos y máquinas.
+- **Sonido**: pasos, construir, quitar, minar, fundir y abrir cofres — todo sintetizado en tiempo real, más una suave ambientación de viento de fondo.
+- **Partículas**: polvo de perforación, humo y chispas de fundición, puffs de pasos.
+- **Compatibilidad total con partidas de v0.0.1**: el motor detecta automáticamente si un guardado es antiguo y regenera ese mundo con el generador original, así el mapa nunca "cambia debajo" de una partida ya empezada.
+
+### Heredado de v0.0.1
+- Motor propio en Canvas 2D con game loop de paso fijo, delta time y sistema de pausa.
+- Cámara con zoom, arrastre y seguimiento suave.
+- Mundo procedural por semilla, renderizado optimizado por culling.
+- Inventario modular con stacks y arrastrar/soltar; sistema de construcción con vista previa, rotación y eliminación.
+- Minero, cinta transportadora y cofre como cadena de producción automatizada.
+- Guardado automático en `localStorage`, regenerando el mapa desde su semilla en vez de almacenarlo tile por tile.
+- Arquitectura 100% modular: cada sistema vive en su propia carpeta bajo `src/`.
 
 ## 📸 Capturas
 
@@ -40,15 +51,15 @@ El jugador explora un mundo generado proceduralmente, coloca mineros sobre yacim
 ```
 src/
   engine/     → Game loop, cámara, monitor de rendimiento
-  world/      → Tiles, generación procedural, yacimientos
+  world/      → Tiles, generación procedural (v1 heredado + v2 con biomas), yacimientos
   entities/   → Clase base de entidades
-  machines/   → Minero, cinta, cofre, sistema de construcción
+  machines/   → Minero, cinta, cofre, horno, sistema de construcción
   player/     → Personaje jugable
   inventory/  → Inventario, stacks, base de datos de objetos
-  ui/         → HUD, menús, paneles de inventario/cofre
-  render/     → Renderizador de tiles e iconos
-  audio/      → Gestor de audio (preparado, sin assets aún)
-  save/       → Guardado/carga (localStorage)
+  ui/         → HUD, menús, paneles de inventario/cofre, tooltips
+  render/     → Renderizador, pixel-art procedural, sprites, iluminación, partículas
+  audio/      → Audio sintetizado en tiempo real (Web Audio API)
+  save/       → Guardado/carga (localStorage), compatible con v0.0.1
   input/      → Teclado y mouse
   utils/      → Vectores, eventos, constantes, IDs
 ```
@@ -79,7 +90,7 @@ http://localhost:8000
 | Rotar / mirar | Mouse |
 | Interactuar (abrir cofre) | `E` |
 | Inventario | `I` o `Tab` |
-| Seleccionar construcción | `1` Minero · `2` Cinta · `3` Cofre |
+| Seleccionar construcción | `1` Minero · `2` Cinta · `3` Cofre · `4` Horno |
 | Rotar construcción seleccionada | `R` |
 | Cancelar selección | `Q` |
 | Colocar construcción | Clic izquierdo |
@@ -106,13 +117,13 @@ No se requiere build ni bundler: el proyecto se ejecuta tal cual, directamente d
 
 ## 🛣️ Roadmap
 
+- [x] ~~Identidad visual propia (pixel-art procedural) e inmersión (sonido, partículas, ciclo día/noche).~~ — v0.0.2
+- [x] ~~Horno industrial y primera cadena de fundición.~~ — v0.0.2
 - [ ] Bifurcaciones y cruces en las cintas transportadoras.
-- [ ] Fundición de lingotes (hierro y cobre) y nuevas cadenas de producción.
+- [ ] Electricidad y generadores (la categoría "Energía" del menú de construcción ya está preparada).
 - [ ] Yacimientos depletables y minas más profundas.
-- [ ] Nuevos biomas (nieve, lava, pantano).
 - [ ] Investigación / árbol tecnológico.
-- [ ] Minimapa con iconos reales de máquinas y recursos.
-- [ ] Sonido y música (el `AudioManager` ya está preparado para recibirlos).
+- [ ] Categoría "Decoración" del menú de construcción (caminos, vallas, carteles).
 - [ ] Guardado en línea (sustituyendo o complementando `localStorage`).
 - [ ] Multijugador cooperativo.
 

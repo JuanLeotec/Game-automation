@@ -1,5 +1,9 @@
 import { Machine } from './Machine.js';
 import { BUILDING_TYPES, MACHINE_TUNING } from '../utils/Constants.js';
+import { getMinerSprite } from '../render/sprites/MachineSprites.js';
+import { drawSpriteCentered } from '../render/PixelArt.js';
+import { ItemDatabase } from '../inventory/ItemDatabase.js';
+import { eventBus } from '../utils/EventBus.js';
 
 const RESOURCE_TO_ITEM = {
   iron_ore: 'iron_ore',
@@ -7,13 +11,16 @@ const RESOURCE_TO_ITEM = {
   coal: 'coal',
 };
 
+const WORK_FRAME_SECONDS = 0.3;
+
 /**
  * Miner
  * Must be built on a tile with a ResourceNode. Every MINE_INTERVAL seconds
  * it extracts one unit into its small internal buffer, then tries to push
  * that buffer onto whatever machine sits on its output tile (a conveyor or
  * a chest). Stops mining once the internal buffer is full so resources are
- * never silently discarded.
+ * never silently discarded. Emits a couple of dust particles each time it
+ * bites into the rock, purely cosmetic.
  */
 export class Miner extends Machine {
   constructor(tileX, tileY, rotation = 0) {
@@ -22,11 +29,13 @@ export class Miner extends Machine {
     this.bufferItem = null;
     this.bufferQty = 0;
     this.isActive = false; // drives the pulsing animation
+    this._animClock = 0;
   }
 
-  update(dt, world, buildingManager) {
+  update(dt, world, buildingManager, particles) {
     const node = world.getResourceAt(this.tileX, this.tileY);
     this.isActive = false;
+    this._animClock += dt;
 
     if (node && this.bufferQty < MACHINE_TUNING.MINER_INTERNAL_CAPACITY) {
       this.mineTimer += dt;
@@ -38,6 +47,12 @@ export class Miner extends Machine {
           this.bufferItem = itemId;
           this.bufferQty += extracted;
           this.isActive = true;
+          eventBus.emit('miner:extracted', { x: this.tileX, y: this.tileY });
+          if (particles) {
+            const cx = this.tileX * world.tileSize + world.tileSize / 2;
+            const cy = this.tileY * world.tileSize + world.tileSize / 2;
+            particles.spawnDust(cx, cy + 4);
+          }
         }
       }
     }
@@ -55,44 +70,41 @@ export class Miner extends Machine {
     }
   }
 
+  get _status() {
+    if (this.bufferQty >= MACHINE_TUNING.MINER_INTERNAL_CAPACITY) return 'blocked';
+    if (this.isActive || this.mineTimer > 0) return 'working';
+    return 'idle';
+  }
+
   render(ctx, tileSize) {
     const cx = this.tileX * tileSize + tileSize / 2;
     const cy = this.tileY * tileSize + tileSize / 2;
-    const pulse = this.isActive ? 1 + Math.sin(performance.now() / 120) * 0.08 : 1;
+    const frame = Math.floor(this._animClock / WORK_FRAME_SECONDS) % 2;
 
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((this.rotation * Math.PI) / 2);
-
-    ctx.fillStyle = '#3a3f47';
-    ctx.fillRect(-tileSize * 0.42, -tileSize * 0.42, tileSize * 0.84, tileSize * 0.84);
-    ctx.strokeStyle = '#15171a';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-tileSize * 0.42, -tileSize * 0.42, tileSize * 0.84, tileSize * 0.84);
-
-    // Drill head - pulses while actively mining.
-    ctx.scale(pulse, pulse);
-    ctx.fillStyle = '#d97757';
-    ctx.beginPath();
-    ctx.arc(0, 0, tileSize * 0.18, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Output arrow.
-    ctx.fillStyle = '#f4e7c1';
-    ctx.beginPath();
-    ctx.moveTo(tileSize * 0.3, 0);
-    ctx.lineTo(tileSize * 0.18, -tileSize * 0.08);
-    ctx.lineTo(tileSize * 0.18, tileSize * 0.08);
-    ctx.closePath();
-    ctx.fill();
-
+    const sprite = getMinerSprite(this._status, frame);
+    drawSpriteCentered(ctx, sprite, 0, 0, tileSize, tileSize);
     ctx.restore();
 
     if (this.bufferQty > 0) {
       ctx.fillStyle = '#e6edf3';
-      ctx.font = `${Math.round(tileSize * 0.28)}px monospace`;
+      ctx.font = `${Math.round(tileSize * 0.26)}px monospace`;
       ctx.textAlign = 'center';
-      ctx.fillText(String(this.bufferQty), cx, cy + tileSize * 0.55);
+      ctx.fillText(String(this.bufferQty), cx, cy + tileSize * 0.62);
     }
+  }
+
+  getTooltipInfo() {
+    const def = this.bufferItem ? ItemDatabase.get(this.bufferItem) : null;
+    const statusLabel = { working: 'Extrayendo', blocked: 'Buffer lleno', idle: 'Sin mineral' }[this._status];
+    return {
+      title: 'Minero',
+      lines: [
+        `Estado: ${statusLabel}`,
+        def ? `Buffer: ${def.name} x${this.bufferQty}` : 'Buffer: vacío',
+      ],
+    };
   }
 }

@@ -1,13 +1,22 @@
 import { Entity } from '../entities/Entity.js';
 import { Inventory } from '../inventory/Inventory.js';
 import { PLAYER_TUNING, INVENTORY_TUNING } from '../utils/Constants.js';
+import { getPlayerSprite } from '../render/sprites/PlayerSprites.js';
+import { drawSpriteCentered } from '../render/PixelArt.js';
+
+const WALK_FRAME_SECONDS = 0.16;
+const INTERACT_DURATION = 0.3;
+const DISPLAY_WIDTH = 30;
+const DISPLAY_HEIGHT = 38;
 
 /**
  * Player
  * Top-down controllable character: WASD-independent movement (camera has
  * its own WASD binding for free look, player uses the same keys to walk -
  * see InputManager wiring in main.js), rotates to face the mouse cursor,
- * and exposes interact() for opening nearby chests.
+ * and exposes interact() for opening nearby chests. Visuals are delegated
+ * to render/sprites/PlayerSprites.js so this class only tracks animation
+ * *state*, not pixels.
  */
 export class Player extends Entity {
   constructor(x, y) {
@@ -15,6 +24,7 @@ export class Player extends Entity {
     this.rotation = 0; // radians, 0 = facing right
     this.isMoving = false;
     this.walkAnimTime = 0;
+    this.interactTimer = 0;
     this.inventory = new Inventory(INVENTORY_TUNING.PLAYER_SLOTS, 'player');
   }
 
@@ -26,10 +36,30 @@ export class Player extends Entity {
       this.position.y += dirY * PLAYER_TUNING.SPEED * dt;
       this.walkAnimTime += dt;
     }
+    if (this.interactTimer > 0) this.interactTimer = Math.max(0, this.interactTimer - dt);
+  }
+
+  playInteractAnimation() {
+    this.interactTimer = INTERACT_DURATION;
   }
 
   faceTowards(worldX, worldY) {
     this.rotation = Math.atan2(worldY - this.position.y, worldX - this.position.x);
+  }
+
+  /** Maps the continuous facing angle to one of the 4 sprite directions. */
+  get facingDirection() {
+    const deg = (this.rotation * 180) / Math.PI;
+    if (deg >= -45 && deg < 45) return 'E';
+    if (deg >= 45 && deg < 135) return 'S';
+    if (deg >= -135 && deg < -45) return 'N';
+    return 'W';
+  }
+
+  get animState() {
+    if (this.interactTimer > 0) return 'interact';
+    if (!this.isMoving) return 'idle';
+    return Math.floor(this.walkAnimTime / WALK_FRAME_SECONDS) % 2 === 0 ? 'walk0' : 'walk1';
   }
 
   /** Clamp inside the playable world so the player cannot walk off the map. */
@@ -39,37 +69,7 @@ export class Player extends Entity {
   }
 
   render(ctx) {
-    const { x, y } = this.position;
-    const bob = this.isMoving ? Math.sin(this.walkAnimTime * 10) * 2 : 0;
-
-    ctx.save();
-    ctx.translate(x, y + bob);
-
-    // Soft shadow.
-    ctx.beginPath();
-    ctx.ellipse(0, 12, 10, 4, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fill();
-
-    // Body.
-    ctx.fillStyle = '#d97757';
-    ctx.beginPath();
-    ctx.arc(0, 0, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#6b3a26';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Direction indicator (a small "nose" pointing at the mouse / facing dir).
-    ctx.rotate(this.rotation);
-    ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(14, -4);
-    ctx.lineTo(14, 4);
-    ctx.closePath();
-    ctx.fillStyle = '#f4e7c1';
-    ctx.fill();
-
-    ctx.restore();
+    const sprite = getPlayerSprite(this.facingDirection, this.animState);
+    drawSpriteCentered(ctx, sprite, this.position.x, this.position.y + 2, DISPLAY_WIDTH, DISPLAY_HEIGHT);
   }
 }

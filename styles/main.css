@@ -108,7 +108,27 @@ html, body {
 }
 
 /* ---------- Build menu ---------- */
-.build-menu { display: flex; gap: 8px; }
+.build-menu { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.build-tabs { display: flex; gap: 4px; }
+.build-tab {
+  background: rgba(17, 21, 27, 0.9);
+  border: 1px solid var(--panel-border);
+  color: var(--text-dim);
+  border-radius: 6px 6px 0 0;
+  padding: 5px 9px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  cursor: pointer;
+}
+.build-tab.active { color: var(--accent-copper); border-color: var(--accent-copper); }
+.build-tab:disabled { opacity: 0.4; cursor: not-allowed; }
+.build-options { display: flex; gap: 8px; }
+.build-empty {
+  width: 56px; height: 56px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-dim); font-size: 9px; font-family: var(--font-mono);
+  border: 1px dashed var(--panel-border); border-radius: 8px;
+}
 .build-option {
   width: 56px; height: 56px;
   background: rgba(17, 21, 27, 0.9);
@@ -117,10 +137,62 @@ html, body {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   cursor: pointer; gap: 2px;
   color: var(--text-dim);
+  position: relative;
 }
 .build-option.selected { border-color: var(--accent-copper); color: var(--accent-copper); }
 .build-option .label { font-size: 9px; font-family: var(--font-mono); }
 .build-option .glyph { font-size: 20px; }
+.build-option .hotkey {
+  position: absolute; top: 2px; left: 4px;
+  font-family: var(--font-mono); font-size: 9px; color: var(--text-dim);
+}
+
+/* ---------- Resource bar ---------- */
+.resource-bar {
+  position: absolute; top: 56px; left: 16px;
+  display: flex; gap: 6px; pointer-events: none;
+}
+.resource-chip {
+  display: flex; align-items: center; gap: 4px;
+  background: rgba(17, 21, 27, 0.85);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+}
+.resource-chip img { width: 14px; height: 14px; image-rendering: pixelated; }
+
+/* ---------- Save indicator ---------- */
+.save-indicator { opacity: 0; transition: opacity 0.3s ease; color: var(--success); }
+.save-indicator.flash { opacity: 1; }
+
+/* ---------- Hover tooltip ---------- */
+.tooltip {
+  position: fixed;
+  z-index: 40;
+  background: rgba(17, 21, 27, 0.95);
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid var(--accent-copper);
+  border-radius: 6px;
+  padding: 8px 12px;
+  pointer-events: none;
+  max-width: 220px;
+}
+.tooltip-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--accent-copper);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.tooltip-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
 
 /* ---------- Panels (inventory, chest) ---------- */
 .panel {

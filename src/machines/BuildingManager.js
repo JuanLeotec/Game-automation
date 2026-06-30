@@ -1,22 +1,24 @@
 import { Miner } from './Miner.js';
 import { Conveyor } from './Conveyor.js';
 import { Chest } from './Chest.js';
-import { BUILDING_TYPES } from '../utils/Constants.js';
+import { Furnace } from './Furnace.js';
+import { BUILDING_TYPES, BLOCKING_DECORATIONS } from '../utils/Constants.js';
 import { eventBus } from '../utils/EventBus.js';
 
 const FACTORIES = {
   [BUILDING_TYPES.MINER]: (x, y, r) => new Miner(x, y, r),
   [BUILDING_TYPES.CONVEYOR]: (x, y, r) => new Conveyor(x, y, r),
   [BUILDING_TYPES.CHEST]: (x, y, r) => new Chest(x, y, r),
+  [BUILDING_TYPES.FURNACE]: (x, y, r) => new Furnace(x, y, r),
 };
 
 /**
  * BuildingManager
  * Owns every placed machine plus an occupancy index ("x,y" -> machine) for
  * O(1) collision checks and O(1) "what's on the tile in front of me"
- * queries (used heavily by Miner/Conveyor output logic). Also drives the
- * ghost/preview while the player has a building selected, rotation via R,
- * and removal via right click.
+ * queries (used heavily by Miner/Conveyor/Furnace output logic). Also
+ * drives the ghost/preview while the player has a building selected,
+ * rotation via R, and removal via right click.
  */
 export class BuildingManager {
   constructor(world) {
@@ -55,7 +57,11 @@ export class BuildingManager {
     if (!this.world.inBounds(tileX, tileY)) return false;
     const tile = this.world.getTile(tileX, tileY);
     if (!tile || !tile.walkable) return false;
-    return !this.getMachineAt(tileX, tileY);
+    if (this.getMachineAt(tileX, tileY)) return false;
+    if (this.world.isRuinAt && this.world.isRuinAt(tileX, tileY)) return false;
+    const decoration = this.world.getDecorationAt ? this.world.getDecorationAt(tileX, tileY) : null;
+    if (decoration && BLOCKING_DECORATIONS.has(decoration)) return false;
+    return true;
   }
 
   /** Attempts to place the currently selected building at the given tile. Returns the machine or null. */
@@ -67,6 +73,9 @@ export class BuildingManager {
     const machine = factory(tileX, tileY, this.previewRotation);
     this.machines.push(machine);
     this.occupancy.set(key(tileX, tileY), machine);
+    // Clear any cosmetic decoration under the new building so the scene
+    // stays readable (a miner sitting on top of a flower sprite looks odd).
+    if (this.world.clearDecorationAt) this.world.clearDecorationAt(tileX, tileY);
     eventBus.emit('build:placed', { machine });
     return machine;
   }
@@ -80,8 +89,8 @@ export class BuildingManager {
     return machine;
   }
 
-  update(dt) {
-    for (const machine of this.machines) machine.update(dt, this.world, this);
+  update(dt, particles) {
+    for (const machine of this.machines) machine.update(dt, this.world, this, particles);
   }
 
   render(ctx, tileSize, camera) {
@@ -94,7 +103,7 @@ export class BuildingManager {
     }
   }
 
-  /** Draws the translucent ghost of the building about to be placed. */
+  /** Draws the translucent ghost of the building about to be placed, including its footprint outline. */
   renderPreview(ctx, tileSize) {
     if (!this.selectedType || !this.previewTile) return;
     const { x, y } = this.previewTile;
@@ -105,6 +114,11 @@ export class BuildingManager {
     ctx.translate(x * tileSize, y * tileSize);
     ctx.fillStyle = valid ? '#4ade80' : '#ef4444';
     ctx.fillRect(2, 2, tileSize - 4, tileSize - 4);
+    ctx.strokeStyle = valid ? '#bbf7d0' : '#fecaca';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(2, 2, tileSize - 4, tileSize - 4);
+    ctx.setLineDash([]);
 
     // Direction indicator matches the rotation that will be applied.
     const dirAngle = (this.previewRotation * Math.PI) / 2;
@@ -133,6 +147,13 @@ export class BuildingManager {
       if (m.type === BUILDING_TYPES.CHEST) {
         base.inventory = m.inventory.toJSON();
       }
+      if (m.type === BUILDING_TYPES.FURNACE) {
+        base.oreItem = m.oreItem;
+        base.oreQty = m.oreQty;
+        base.fuelQty = m.fuelQty;
+        base.outputItem = m.outputItem;
+        base.outputQty = m.outputQty;
+      }
       return base;
     });
   }
@@ -142,7 +163,7 @@ export class BuildingManager {
     this.occupancy.clear();
     for (const entry of data) {
       const factory = FACTORIES[entry.type];
-      if (!factory) continue;
+      if (!factory) continue; // unknown/future building type in an old or newer save - skip gracefully
       const machine = factory(entry.tileX, entry.tileY, entry.rotation);
       if (entry.type === BUILDING_TYPES.MINER) {
         machine.bufferItem = entry.bufferItem || null;
@@ -154,8 +175,18 @@ export class BuildingManager {
       if (entry.type === BUILDING_TYPES.CHEST) {
         machine.inventory.loadJSON(entry.inventory || []);
       }
+      if (entry.type === BUILDING_TYPES.FURNACE) {
+        machine.oreItem = entry.oreItem || null;
+        machine.oreQty = entry.oreQty || 0;
+        machine.fuelQty = entry.fuelQty || 0;
+        machine.outputItem = entry.outputItem || null;
+        machine.outputQty = entry.outputQty || 0;
+      }
       this.machines.push(machine);
       this.occupancy.set(key(entry.tileX, entry.tileY), machine);
+      // A building placed in a previous session should also have cleared
+      // any decoration that was under it back then.
+      if (this.world.clearDecorationAt) this.world.clearDecorationAt(entry.tileX, entry.tileY);
     }
   }
 }

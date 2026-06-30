@@ -5,6 +5,8 @@ import { TileMap } from './world/TileMap.js';
 import { Player } from './player/Player.js';
 import { BuildingManager } from './machines/BuildingManager.js';
 import { Renderer } from './render/Renderer.js';
+import { Lighting } from './render/Lighting.js';
+import { ParticleSystem } from './render/Particles.js';
 import { InputManager } from './input/InputManager.js';
 import { SaveManager } from './save/SaveManager.js';
 import { AudioManager } from './audio/AudioManager.js';
@@ -13,7 +15,10 @@ import { BuildMenu } from './ui/BuildMenu.js';
 import { MainMenu } from './ui/MainMenu.js';
 import { UIManager } from './ui/UIManager.js';
 import { OptionsMenu as Options } from './ui/OptionsMenu.js';
-import { BUILDING_TYPES, WORLD } from './utils/Constants.js';
+import { eventBus } from './utils/EventBus.js';
+import { BUILD_OPTIONS, WORLD, WORLD_GEN_VERSION } from './utils/Constants.js';
+
+const FOOTSTEP_INTERVAL = 0.28;
 
 /**
  * Game
@@ -30,12 +35,15 @@ class Game {
     this._resizeCanvas();
     window.addEventListener('resize', () => this._resizeCanvas());
 
-    this.settings = { volume: 0.6, showFps: true };
+    this.settings = { volume: 0.6, showFps: true, soundEnabled: true };
     this.audioManager = new AudioManager();
     this.saveManager = new SaveManager();
     this.input = new InputManager(this.canvas);
     this.performanceMonitor = new PerformanceMonitor();
     this.hud = new HUD();
+    this.particles = new ParticleSystem();
+    this.lighting = new Lighting();
+    this._footstepTimer = 0;
 
     this.world = null;
     this.player = null;
@@ -51,11 +59,27 @@ class Game {
     });
 
     this._setupMenus();
+    this._bindSoundEvents();
   }
 
   _resizeCanvas() {
     this.canvas.width = window.innerWidth;
     this.canvas.height = window.innerHeight;
+  }
+
+  /** Sound effects react to gameplay events without those systems needing to know audio exists. */
+  _bindSoundEvents() {
+    eventBus.on('build:placed', () => this.audioManager.playPlaceBuilding());
+    eventBus.on('build:removed', () => this.audioManager.playRemoveBuilding());
+    eventBus.on('miner:extracted', () => this.audioManager.playMineTick());
+    eventBus.on('furnace:smelted', () => this.audioManager.playSmeltPing());
+  }
+
+  /** Browsers require a user gesture before any audio can play - every menu button doubles as that gesture. */
+  _unlockAudio() {
+    this.audioManager.unlock();
+    this.audioManager.setMuted(!this.settings.soundEnabled);
+    this.audioManager.setVolume(this.settings.volume);
   }
 
   _setupMenus() {
@@ -71,9 +95,18 @@ class Game {
 
     this.mainMenu = new MainMenu({
       hasSave: this.saveManager.hasSave(),
-      onNewGame: () => this._startNewGame(),
-      onContinue: () => this._continueGame(),
-      onOptions: () => this.optionsMenu.show(),
+      onNewGame: () => {
+        this._unlockAudio();
+        this._startNewGame();
+      },
+      onContinue: () => {
+        this._unlockAudio();
+        this._continueGame();
+      },
+      onOptions: () => {
+        this._unlockAudio();
+        this.optionsMenu.show();
+      },
     });
 
     document.getElementById('btn-resume').addEventListener('click', () => this._setPaused(false));
@@ -82,7 +115,7 @@ class Game {
   }
 
   _startNewGame() {
-    this._initWorld(WORLD.SEED_DEFAULT + Math.floor(Math.random() * 100000));
+    this._initWorld(WORLD.SEED_DEFAULT + Math.floor(Math.random() * 100000), WORLD_GEN_VERSION);
     this.player.position.set(this.world.pixelWidth / 2, this.world.pixelHeight / 2);
     this._afterWorldReady();
   }
@@ -91,7 +124,9 @@ class Game {
     const snapshot = this.saveManager.load();
     if (!snapshot) return this._startNewGame();
 
-    this._initWorld(snapshot.world.seed);
+    // worldGenVersion defaults to 1 inside SaveManager.load() for anything
+    // saved before v0.0.2 existed, so old terrain/resources never shift.
+    this._initWorld(snapshot.world.seed, snapshot.world.worldGenVersion);
     this.world.applyDepletionDeltas(snapshot.world.depletedResourceKeys || []);
     this.player.position.set(snapshot.player.x, snapshot.player.y);
     this.player.rotation = snapshot.player.rotation || 0;
@@ -100,13 +135,16 @@ class Game {
     if (snapshot.settings) Object.assign(this.settings, snapshot.settings);
     this.hud.setShowFps(this.settings.showFps);
     document.getElementById('opt-fps').checked = this.settings.showFps;
+    document.getElementById('opt-sound').checked = this.settings.soundEnabled !== false;
     document.getElementById('opt-volume').value = Math.round(this.settings.volume * 100);
+    this.audioManager.setMuted(!this.settings.soundEnabled);
+    this.audioManager.setVolume(this.settings.volume);
 
     this._afterWorldReady();
   }
 
-  _initWorld(seed) {
-    this.world = new TileMap(WORLD.WIDTH_TILES, WORLD.HEIGHT_TILES, seed);
+  _initWorld(seed, genVersion) {
+    this.world = new TileMap(WORLD.WIDTH_TILES, WORLD.HEIGHT_TILES, seed, genVersion);
     this.player = new Player(0, 0);
     this.buildingManager = new BuildingManager(this.world);
     this.camera = new Camera(this.canvas, this.world.pixelWidth, this.world.pixelHeight);
@@ -114,8 +152,12 @@ class Game {
   }
 
   _afterWorldReady() {
-    this.uiManager = new UIManager({ player: this.player, buildingManager: this.buildingManager });
-    this.buildMenu = new BuildMenu(this.buildingManager);
+    this.uiManager = new UIManager({
+      player: this.player,
+      buildingManager: this.buildingManager,
+      audioManager: this.audioManager,
+    });
+    this.buildMenu = new BuildMenu(this.buildingManager, this.audioManager);
     this.hud.show();
     this.hud.setShowFps(this.settings.showFps);
     this._bindGameplayInput();
@@ -157,10 +199,13 @@ class Game {
 
       if (e.code === 'KeyR') this.buildingManager.rotatePreview();
       if (e.code === 'KeyE') this._tryInteract();
-      if (e.code === 'Digit1') this.buildingManager.selectBuilding(BUILDING_TYPES.MINER);
-      if (e.code === 'Digit2') this.buildingManager.selectBuilding(BUILDING_TYPES.CONVEYOR);
-      if (e.code === 'Digit3') this.buildingManager.selectBuilding(BUILDING_TYPES.CHEST);
       if (e.code === 'KeyQ') this.buildingManager.cancelSelection();
+
+      const hotkeyOption = BUILD_OPTIONS.find((opt) => opt.hotkey === e.code);
+      if (hotkeyOption) {
+        this.buildingManager.selectBuilding(hotkeyOption.type);
+        this.buildMenu.syncToSelection();
+      }
     });
   }
 
@@ -176,11 +221,13 @@ class Game {
     ];
     for (const tile of candidates) {
       const machine = this.buildingManager.getMachineAt(tile.x, tile.y);
-      if (machine && machine.type === BUILDING_TYPES.CHEST) {
+      if (machine && machine.type === 'chest') {
+        this.player.playInteractAnimation();
         this.uiManager.openChestPanel(machine);
         return;
       }
     }
+    this.player.playInteractAnimation();
   }
 
   _togglePause() {
@@ -201,15 +248,29 @@ class Game {
     const movement = this.input.getMovementVector();
     const blocked = this.uiManager.isModalOpen;
 
+    this.lighting.update(dt);
+
     if (!blocked) {
       this.player.move(movement.x, movement.y, dt);
       this.player.clampToWorld(this.world.pixelWidth, this.world.pixelHeight);
+
+      if (this.player.isMoving) {
+        this._footstepTimer += dt;
+        if (this._footstepTimer >= FOOTSTEP_INTERVAL) {
+          this._footstepTimer = 0;
+          this.audioManager.playFootstep();
+          this.particles.spawnFootstep(this.player.position.x, this.player.position.y + 10);
+        }
+      } else {
+        this._footstepTimer = FOOTSTEP_INTERVAL;
+      }
 
       const worldMouse = this.camera.screenToWorld(this.input.mouse.x, this.input.mouse.y);
       this.player.faceTowards(worldMouse.x, worldMouse.y);
 
       const tile = this.world.worldToTile(worldMouse.x, worldMouse.y);
       this.buildingManager.setPreviewTile(tile.x, tile.y);
+      this._updateHoverTooltip(tile);
 
       if (this.input.wheelDelta !== 0) this.camera.zoomBy(this.input.wheelDelta);
 
@@ -225,9 +286,12 @@ class Game {
         this.camera.targetPosition.set(this.player.position.x, this.player.position.y);
       }
 
-      this.buildingManager.update(dt);
+      this.buildingManager.update(dt, this.particles);
+    } else {
+      this.uiManager.tooltip.hide();
     }
 
+    this.particles.update(dt);
     this.camera.update(dt);
     this.performanceMonitor.update(this.gameLoop);
     this.performanceMonitor.report({ machinesTotal: this.buildingManager.machines.length });
@@ -236,19 +300,59 @@ class Game {
     this.input.endFrame();
   }
 
+  /** Shows a small floating panel with the hovered machine's live state, if any (no panel open, nothing selected to build). */
+  _updateHoverTooltip(tile) {
+    if (this.buildingManager.selectedType) {
+      this.uiManager.tooltip.hide();
+      return;
+    }
+    const machine = this.buildingManager.getMachineAt(tile.x, tile.y);
+    if (machine && machine.getTooltipInfo) {
+      this.uiManager.tooltip.show(machine.getTooltipInfo(), this.input.mouse.x, this.input.mouse.y);
+    } else {
+      this.uiManager.tooltip.hide();
+    }
+  }
+
   _render() {
     this.renderer.clear(this.canvas);
     this.camera.applyTransform(this.ctx);
 
     this.renderer.renderTiles(this.camera, this.performanceMonitor);
     this.renderer.renderGrid(this.camera);
+
+    // Warm glow under actively working machines, drawn before the machines
+    // themselves so it reads as light spilling onto the ground around them.
+    const dark = 1 - this.lighting.brightness;
+    if (dark > 0.05) {
+      for (const machine of this.buildingManager.machines) {
+        if (machine.type === 'furnace' && machine._status === 'working') {
+          const cx = machine.tileX * this.world.tileSize + this.world.tileSize / 2;
+          const cy = machine.tileY * this.world.tileSize + this.world.tileSize / 2;
+          Lighting.renderGlow(this.ctx, cx, cy, this.world.tileSize * 1.6);
+        }
+      }
+    }
+
     this.buildingManager.render(this.ctx, this.world.tileSize, this.camera);
     this.buildingManager.renderPreview(this.ctx, this.world.tileSize);
     this.player.render(this.ctx, this.camera);
+    this.particles.render(this.ctx);
 
     this.ctx.restore();
 
-    this.hud.update(this.performanceMonitor, this.player, this.world);
+    // Ambient day/night darkening happens in screen space, on top of
+    // everything else, so it tints the whole frame uniformly.
+    this.lighting.renderAmbientOverlay(this.ctx, this.canvas);
+
+    this.hud.update({
+      performanceMonitor: this.performanceMonitor,
+      player: this.player,
+      world: this.world,
+      camera: this.camera,
+      lighting: this.lighting,
+      buildingManager: this.buildingManager,
+    });
   }
 
   _saveState() {
@@ -275,3 +379,5 @@ class Game {
 
 const game = new Game();
 game.bindLifecycleSave();
+// Exposed for diagnostics/automated testing only - never read by gameplay code itself.
+window.__titan = game;

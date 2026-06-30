@@ -32,12 +32,17 @@ export class Machine {
     this.rotation = (this.rotation + 1) % 4;
   }
 
-  update(_dt, _world, _buildingManager) {
+  update(_dt, _world, _buildingManager, _particles) {
     // Overridden by subclasses.
   }
 
   render(_ctx, _tileSize) {
     // Overridden by subclasses.
+  }
+
+  /** Used by the hover tooltip (ui/Tooltip.js). Override per subclass for real info. */
+  getTooltipInfo() {
+    return { title: this.type, lines: [] };
   }
 
   /** Whether this machine's internal storage can currently accept the given item. */

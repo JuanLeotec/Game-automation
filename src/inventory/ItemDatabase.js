@@ -39,6 +39,24 @@ const ITEMS = {
     color: '#9a958a',
     accent: '#6b675f',
   },
+  [ITEM_IDS.IRON_INGOT]: {
+    id: ITEM_IDS.IRON_INGOT,
+    name: 'Lingote de Hierro',
+    description: 'Hierro fundido y purificado, listo para fabricar piezas.',
+    maxStack: INVENTORY_TUNING.DEFAULT_MAX_STACK,
+    color: '#e3e8ed',
+    accent: '#aab4c0',
+    shape: 'ingot',
+  },
+  [ITEM_IDS.COPPER_INGOT]: {
+    id: ITEM_IDS.COPPER_INGOT,
+    name: 'Lingote de Cobre',
+    description: 'Cobre fundido, conductor ideal para circuitos futuros.',
+    maxStack: INVENTORY_TUNING.DEFAULT_MAX_STACK,
+    color: '#e08a52',
+    accent: '#b15a2c',
+    shape: 'ingot',
+  },
 };
 
 export const ItemDatabase = {

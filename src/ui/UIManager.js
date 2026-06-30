@@ -1,18 +1,22 @@
 import { InventoryUI } from './InventoryUI.js';
+import { Tooltip } from './Tooltip.js';
 import { INVENTORY_TUNING } from '../utils/Constants.js';
 
 /**
  * UIManager
  * Thin coordinator that owns panel visibility state (which DOM overlays are
- * open) and toast notifications. Individual panels (HUD, BuildMenu,
- * MainMenu, OptionsMenu) manage their own internals; this class is the only
- * place that needs to know "is the game currently playable or is a modal
- * blocking input", which main.js checks before reading WASD/clicks.
+ * open), the hover tooltip, and toast notifications. Individual panels
+ * (HUD, BuildMenu, MainMenu, OptionsMenu) manage their own internals; this
+ * class is the only place that needs to know "is the game currently
+ * playable or is a modal blocking input", which main.js checks before
+ * reading WASD/clicks.
  */
 export class UIManager {
-  constructor({ player, buildingManager }) {
+  constructor({ player, buildingManager, audioManager }) {
     this.player = player;
     this.buildingManager = buildingManager;
+    this.audioManager = audioManager;
+    this.tooltip = new Tooltip();
 
     this.inventoryPanel = document.getElementById('inventory-panel');
     this.chestPanel = document.getElementById('chest-panel');
@@ -53,6 +57,7 @@ export class UIManager {
     new InventoryUI(document.getElementById('chest-grid'), chestMachine.inventory);
     new InventoryUI(document.getElementById('chest-player-grid'), this.player.inventory);
     this.chestPanel.classList.remove('hidden');
+    this.audioManager?.playChestOpen();
   }
 
   closePanel(id) {

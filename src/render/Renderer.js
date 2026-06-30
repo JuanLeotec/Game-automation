@@ -1,18 +1,30 @@
-import { TILE_COLORS, RESOURCE_TYPES } from '../utils/Constants.js';
+import { BIOME_TYPES } from '../utils/Constants.js';
+import { getResourceTileSprite } from './sprites/ResourceSprites.js';
+import { getPropSprite } from './sprites/PropSprites.js';
+import { drawSprite } from './PixelArt.js';
 
-const RESOURCE_COLORS = {
-  [RESOURCE_TYPES.IRON]: '#9aa5b1',
-  [RESOURCE_TYPES.COPPER]: '#e2895a',
-  [RESOURCE_TYPES.COAL]: '#1c1e22',
+// Biome-tinted ground colors. Walkability still comes purely from
+// TILE_TYPES (see utils/Constants.js) - this table only changes what color
+// a grass/sand/stone tile is painted, which is what gives pradera/bosque/
+// desierto/montaña/pantano their own identity without touching collision.
+const BIOME_COLORS = {
+  [BIOME_TYPES.GRASSLAND]: { base: '#3a5a40', detail: '#456b4c' },
+  [BIOME_TYPES.FOREST]: { base: '#2c4a32', detail: '#345c3b' },
+  [BIOME_TYPES.DESERT]: { base: '#c9b27c', detail: '#d4c08f' },
+  [BIOME_TYPES.MOUNTAIN]: { base: '#5c5f66', detail: '#6b6e76' },
+  [BIOME_TYPES.SWAMP]: { base: '#3f4f3a', detail: '#48593f' },
 };
+const WATER_COLOR = '#1d4e6b';
+const WATER_DETAIL = '#235e80';
 
 /**
  * Renderer
- * Draws the world in camera space. The only optimization that matters at
- * this scale is tile/resource/machine culling - everything outside the
- * camera's visible rect is skipped before it ever reaches a draw call,
- * which is what lets the engine stay smooth with maps far bigger than the
- * screen and machine counts in the thousands.
+ * Draws the world in camera space, in back-to-front layers: ground →
+ * resource veins → decorations → (machines/player are drawn by their own
+ * owners in main.js, after this). The only optimization that matters at
+ * this scale is culling - everything outside the camera's visible rect is
+ * skipped before it ever reaches a draw call, which is what lets the
+ * engine stay smooth with maps far bigger than the screen.
  */
 export class Renderer {
   constructor(ctx, world) {
@@ -36,31 +48,54 @@ export class Renderer {
       for (let x = minX; x <= maxX; x++) {
         const tile = this.world.getTile(x, y);
         if (!tile) continue;
-        ctx.fillStyle = TILE_COLORS[tile.type];
-        ctx.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
+        this._paintTile(ctx, tile, x, y, tileSize);
         drawn++;
       }
     }
 
     for (const node of this.world.resourceNodes.values()) {
       if (node.tileX < minX || node.tileX > maxX || node.tileY < minY || node.tileY > maxY) continue;
-      this._renderResourceNode(node, tileSize);
+      this._renderResourceTile(node, tileSize);
+    }
+
+    if (this.world.decorations) {
+      for (const [k, decorationKey] of this.world.decorations) {
+        const [dx, dy] = k.split(',').map(Number);
+        if (dx < minX || dx > maxX || dy < minY || dy > maxY) continue;
+        this._renderDecoration(decorationKey, dx, dy, tileSize);
+      }
     }
 
     if (performanceMonitor) performanceMonitor.report({ tilesRendered: drawn });
   }
 
-  _renderResourceNode(node, tileSize) {
-    const ctx = this.ctx;
-    const cx = node.tileX * tileSize + tileSize / 2;
-    const cy = node.tileY * tileSize + tileSize / 2;
-    ctx.fillStyle = RESOURCE_COLORS[node.type] || '#fff';
-    ctx.beginPath();
-    ctx.arc(cx, cy, tileSize * 0.22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+  _paintTile(ctx, tile, x, y, tileSize) {
+    const isWater = tile.type === 'water';
+    const palette = isWater ? null : BIOME_COLORS[tile.biome] || BIOME_COLORS[BIOME_TYPES.GRASSLAND];
+    // Cheap checkerboard-free texture: alternate base/detail shade using
+    // tile parity so large flat biomes don't look like a single flat color.
+    const useDetail = (x + y) % 2 === 0;
+    ctx.fillStyle = isWater ? (useDetail ? WATER_DETAIL : WATER_COLOR) : useDetail ? palette.detail : palette.base;
+    ctx.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
+  }
+
+  _renderResourceTile(node, tileSize) {
+    const variant = (node.tileX * 31 + node.tileY * 17) % 4;
+    const sprite = getResourceTileSprite(node.type, variant);
+    if (!sprite) return;
+    drawSprite(this.ctx, sprite, node.tileX * tileSize, node.tileY * tileSize, tileSize, tileSize);
+  }
+
+  _renderDecoration(decorationKey, tileX, tileY, tileSize) {
+    const sprite = getPropSprite(decorationKey);
+    if (!sprite) return;
+    // Decorations render a little taller than one tile and anchor at the
+    // bottom, like a tree trunk rooted in its tile rather than floating.
+    const w = tileSize * 1.15;
+    const h = tileSize * 1.15;
+    const x = tileX * tileSize + tileSize / 2 - w / 2;
+    const y = tileY * tileSize + tileSize - h * 0.92;
+    drawSprite(this.ctx, sprite, x, y, w, h);
   }
 
   renderGrid(camera) {

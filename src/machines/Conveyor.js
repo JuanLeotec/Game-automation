@@ -1,8 +1,12 @@
 import { Machine } from './Machine.js';
 import { BUILDING_TYPES, MACHINE_TUNING } from '../utils/Constants.js';
 import { ItemDatabase } from '../inventory/ItemDatabase.js';
+import { getConveyorSprite } from '../render/sprites/MachineSprites.js';
+import { drawSprite } from '../render/PixelArt.js';
+import { getIcon } from '../render/IconRenderer.js';
 
 const GAP = 1 / MACHINE_TUNING.CONVEYOR_MAX_ITEMS;
+const ROLLER_FRAME_SECONDS = 0.09;
 
 /**
  * Conveyor
@@ -23,6 +27,7 @@ export class Conveyor extends Machine {
   constructor(tileX, tileY, rotation = 0) {
     super(BUILDING_TYPES.CONVEYOR, tileX, tileY, rotation);
     this.items = []; // sorted ascending by progress
+    this._animClock = 0;
   }
 
   acceptsItem(_itemId) {
@@ -38,6 +43,7 @@ export class Conveyor extends Machine {
   }
 
   update(dt, _world, buildingManager) {
+    this._animClock += dt;
     if (this.items.length === 0) return;
     const step = MACHINE_TUNING.CONVEYOR_SPEED * dt;
 
@@ -64,38 +70,41 @@ export class Conveyor extends Machine {
     const dir = this.outputDirection;
     const baseX = this.tileX * tileSize;
     const baseY = this.tileY * tileSize;
+    const moving = this.items.length > 0 || true; // rollers always idle-spin gently
+    const frame = moving ? Math.floor(this._animClock / ROLLER_FRAME_SECONDS) % 4 : 0;
 
     ctx.save();
-    ctx.fillStyle = '#262a30';
-    ctx.fillRect(baseX + 2, baseY + 2, tileSize - 4, tileSize - 4);
-    ctx.strokeStyle = '#15171a';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(baseX + 2, baseY + 2, tileSize - 4, tileSize - 4);
-
-    // Chevron showing direction of travel.
     ctx.translate(baseX + tileSize / 2, baseY + tileSize / 2);
     ctx.rotate(Math.atan2(dir.y, dir.x));
-    ctx.fillStyle = '#454b54';
+    const sprite = getConveyorSprite(frame);
+    drawSprite(ctx, sprite, -tileSize / 2, -tileSize / 2, tileSize, tileSize);
+
+    // Direction chevron, drawn on top so it reads clearly regardless of roller frame.
+    ctx.fillStyle = '#9aa0a8';
     ctx.beginPath();
-    ctx.moveTo(-4, -6);
-    ctx.lineTo(6, 0);
-    ctx.lineTo(-4, 6);
+    ctx.moveTo(tileSize * 0.12, -tileSize * 0.18);
+    ctx.lineTo(tileSize * 0.26, 0);
+    ctx.lineTo(tileSize * 0.12, tileSize * 0.18);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    // Items travelling along the belt.
+    // Items travelling along the belt, rendered as their real item icon.
     for (const item of this.items) {
       const def = ItemDatabase.get(item.itemId);
       const x = baseX + tileSize / 2 + dir.x * (item.progress - 0.5) * tileSize;
       const y = baseY + tileSize / 2 + dir.y * (item.progress - 0.5) * tileSize;
-      ctx.fillStyle = def ? def.color : '#fff';
-      ctx.beginPath();
-      ctx.arc(x, y, tileSize * 0.14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      const iconSize = tileSize * 0.52;
+      if (def) {
+        drawSprite(ctx, getIcon(item.itemId, 24), x - iconSize / 2, y - iconSize / 2, iconSize, iconSize);
+      }
     }
+  }
+
+  getTooltipInfo() {
+    return {
+      title: 'Cinta transportadora',
+      lines: [`Objetos en tránsito: ${this.items.length}/${MACHINE_TUNING.CONVEYOR_MAX_ITEMS}`],
+    };
   }
 }
